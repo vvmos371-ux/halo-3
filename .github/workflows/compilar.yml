@@ -30,7 +30,7 @@ jobs:
           mkdir odin && tar xzf odin.tgz -C odin --strip-components=1
           echo "$RUNNER_TEMP/odin" >> "$GITHUB_PATH"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" "build-tools;35.0.0" "platforms;android-35" > /dev/null
-          gh release download v0.13.6 -R summers-aaron/halo-3 -p Halo3-Android-arm64.apk -O oficial.apk
+          gh release download v0.11.3 -R summers-aaron/halo-3 -p Halo3-Android-arm64.apk -O oficial.apk
           unzip -q oficial.apk 'assets/*' -d oficial
 
       - name: Trucos
@@ -87,6 +87,14 @@ jobs:
               if (unit_get(unit_index)->unit.player_index != -1 && port_cheat(2))
                   for (int type = 0; type < 4; type++)
                       unit_get(unit_index)->unit.grenade_counts[type] = 2;""")
+          # Misiones: todas desbloqueadas siempre (no cambia la partida guardada)
+          F = "source/interface/gui_selected_items_level.cpp"
+          edit(F, r'if \(unlocked \|\| index == 0\)', "if (unlocked || true)")
+          F = "source/interface/gui_screens/campaign/gui_screen_campaign_select_level.cpp"
+          edit(F, r'return unlocked;(?=\n\})', "return unlocked || true;")
+          edit(F, r'enabled = bit \|\| \(long\)handle == 0;', "enabled = bit || true;")
+          # Sin aviso de actualizacion
+          edit("port/sdk/online/update_check.c", r'static int resolve_check_config\([^{]*\{', "@\n    return 0;")
           FIN
           python3 t.py
           sed -i 's|^"$build/tools/datagen" survey.*|: > "$out/retail-data.tsv"|' port/build/link-stage1.sh

@@ -15,7 +15,7 @@ jobs:
       - name: Herramientas
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build librsvg2-bin python3-pil python3-fonttools
+          sudo apt-get install -y ninja-build librsvg2-bin python3-pil python3-fonttools inkscape gawk
           wget -q https://apt.llvm.org/llvm.sh
           sudo bash llvm.sh 22
           echo /usr/lib/llvm-22/bin >> "$GITHUB_PATH"
@@ -67,14 +67,4 @@ jobs:
         env:
           HALO3_VERSION: 0.13.6
           HALO3_ANDROID_VERSION_CODE: 100000
-          HALO3_ANDROID_PERFORMANCE_PACK: ${{ runner.temp }}/oficial/assets/halo3_shaders_performance.pack
-          HALO3_NAVMESH_DIR: ${{ runner.temp }}/oficial/assets/navmeshes
-        run: |
-          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
-          cmake -S port/build -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE="$PWD/port/build/toolchains/aarch64-linux-android.cmake" -DHALO3_ANDROID_GAME_CLANG=/usr/lib/llvm-22/bin/clang -DHALO3_RETAIL_PE="$PWD/default.pe"
-          cmake --build build --target halo3_apk
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Halo3-con-trucos
-          path: build/halo3-debug.apk
+          HALO3_ANDROID_PERFORMANCE_PACK: ${{ runner.temp }}/oficial/assets/halo3_shaders_performance

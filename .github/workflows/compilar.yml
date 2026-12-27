@@ -12,6 +12,12 @@ jobs:
           repository: summers-aaron/halo-3
           ref: v0.13.6
 
+      - name: Guardar la firma
+        uses: actions/cache@v4
+        with:
+          path: build/debug.keystore
+          key: firma-halo3
+
       - name: Herramientas
         run: |
           sudo apt-get update
@@ -37,27 +43,46 @@ jobs:
               s, n = re.subn(pattern, lambda m: new.replace("@", m[0]), s, count=1)
               assert n == 1, f
               p.write_text(s, errors="surrogateescape")
-          D = 'extern "C" __attribute__((ms_abi)) int port_cheat(void);\n'
-          # Vida infinita
+          D = 'extern "C" __attribute__((ms_abi)) int port_cheat(int cheat);\n'
+          R = "port/sdk/runtime/"
+          # Ajustes nuevos (se guardan en halo3.ini)
+          edit(R + "port_config.h", r' +PORT_SETTING_BINDING_FIRST,',
+               "    PORT_SETTING_CHEAT_VIDA,\n    PORT_SETTING_CHEAT_MUNICION,\n    PORT_SETTING_CHEAT_GRANADAS,\n@")
+          rows = "".join('    { k_section_network, "cheat_%s", "HALO3_CHEAT_%s", k_kind_flag, 1, 0, 0, 0, "0", "1 on, 0 off" },\n'
+                         % (k, k.upper()) for k in ("vida", "municion", "granadas"))
+          edit(R + "port_config.c", r' +\{ k_section_paths, "maps_dir"', rows + "@")
+          # Opciones en Ajustes > General
+          menu = "".join('    { PORT_SETTING_CHEAT_%s, "%s", "Truco.", { "0", "1" }, { "Off", "On" } },\n' % x
+                         for x in (("VIDA", "Vida infinita"), ("MUNICION", "Municion infinita"), ("GRANADAS", "Granadas infinitas")))
+          edit(R + "start_menu_settings.c", r'static port_setting_descriptor k_gameplay_rows\[\] = \{\n', "@" + menu)
+          pathlib.Path(R + "port_cheats.c").write_text("""#include "port_abi.h"
+          #include "port_config.h"
+          int PORT_MS_ABI port_cheat(int cheat)
+          {
+              char value[PORT_CONFIG_VALUE];
+              port_config_value(PORT_SETTING_CHEAT_VIDA + cheat, value, sizeof(value));
+              return value[0] == '1';
+          }
+          """)
+          # Vida
           edit("source/objects/damage.cpp", r'extern "C" float damage_compute_amount\([^{]*\{',
-               D + "@\n    if (port_cheat() && damage_unit_get_player_index(object_index) != -1)\n        return 0.0f;")
-          # Municion infinita
+               D + "@\n    if (damage_unit_get_player_index(object_index) != -1 && port_cheat(0))\n        return 0.0f;")
+          # Municion
           edit("source/game/game_engine.cpp", r'bool game_engine_player_has_infinite_ammo\(long object_index\)\n\{',
                D + """@
-              if (port_cheat())
+              if (port_cheat(1))
               {
                   unit_datum *item = game_engine_object_get_datum(object_index);
                   if (item->unit.kind && item->unit.actor_index != -1 &&
                       game_engine_object_get_datum(item->unit.actor_index)->unit.player_index != -1)
                       return true;
               }""")
-          # Granadas infinitas
-          f = "source/motor/weapon_actions.cpp"
-          edit(f, r'static __forceinline bool weapon_actions_seat_flag_test', D + "@")
-          edit(f, r'unit->unit\.grenade_counts\[unit->unit\.current_grenade_index\]--;',
-               "if (!(port_cheat() && unit->unit.player_index != -1)) @")
-          pathlib.Path("port/sdk/runtime/port_cheats.c").write_text(
-              '#include "port_abi.h"\nint PORT_MS_ABI port_cheat(void) { return 1; }\n')
+          # Granadas: rellenar siempre las del jugador
+          edit("source/units/units.cpp", r'bool unit_update\(long unit_index\)\n\{',
+               D + """@
+              if (unit_get(unit_index)->unit.player_index != -1 && port_cheat(2))
+                  for (int type = 0; type < 4; type++)
+                      unit_get(unit_index)->unit.grenade_counts[type] = 2;""")
           FIN
           python3 t.py
           sed -i 's|^"$build/tools/datagen" survey.*|: > "$out/retail-data.tsv"|' port/build/link-stage1.sh
@@ -66,7 +91,7 @@ jobs:
       - name: Compilar
         env:
           HALO3_VERSION: 0.13.6
-          HALO3_ANDROID_VERSION_CODE: 100000
+          HALO3_ANDROID_VERSION_CODE: ${{ github.run_number }}00000
           HALO3_ANDROID_PERFORMANCE_PACK: ${{ runner.temp }}/oficial/assets/halo3_shaders_performance.pack
           HALO3_NAVMESH_DIR: ${{ runner.temp }}/oficial/assets/navmeshes
         run: |

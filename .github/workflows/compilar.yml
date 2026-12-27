@@ -50,7 +50,7 @@ jobs:
                "    PORT_SETTING_CHEAT_VIDA,\n    PORT_SETTING_CHEAT_MUNICION,\n    PORT_SETTING_CHEAT_GRANADAS,\n@")
           rows = "".join('    { k_section_network, "cheat_%s", "HALO3_CHEAT_%s", k_kind_flag, 1, 0, 0, 0, "0", "1 on, 0 off" },\n'
                          % (k, k.upper()) for k in ("vida", "municion", "granadas"))
-                    edit(R + "port_config.c", r'#define CONFIG_BINDING_ROW', rows + "@")
+          edit(R + "port_config.c", r'#define CONFIG_BINDING_ROW', rows + "@")
           # Opciones en Ajustes > General
           menu = "".join('    { PORT_SETTING_CHEAT_%s, "%s", "Truco.", { "0", "1" }, { "Off", "On" } },\n' % x
                          for x in (("VIDA", "Vida infinita"), ("MUNICION", "Municion infinita"), ("GRANADAS", "Granadas infinitas")))

@@ -51,10 +51,14 @@ jobs:
           rows = "".join('    { k_section_network, "cheat_%s", "HALO3_CHEAT_%s", k_kind_flag, 1, 0, 0, 0, "0", "1 on, 0 off" },\n'
                          % (k, k.upper()) for k in ("vida", "municion", "granadas"))
           edit(R + "port_config.c", r'#define CONFIG_BINDING_ROW', rows + "@")
-          # Opciones en Ajustes > General
+          # Apartado "Trucos" en Ajustes
+          S = R + "start_menu_settings.c"
           menu = "".join('    { PORT_SETTING_CHEAT_%s, "%s", "Truco.", { "0", "1" }, { "Off", "On" } },\n' % x
                          for x in (("VIDA", "Vida infinita"), ("MUNICION", "Municion infinita"), ("GRANADAS", "Granadas infinitas")))
-          edit(R + "start_menu_settings.c", r'static port_setting_descriptor k_gameplay_rows\[\] = \{\n', "@" + menu)
+          edit(S, r'#define ROW_COUNT', "static const port_setting_descriptor k_trucos_rows[] = {\n" + menu + "};\n@")
+          edit(S, r'(?s)static port_settings_category k_categories.*?(?=\n\};)',
+               '@\n    { "Trucos", "Vida, municion y granadas infinitas.", k_trucos_rows, ROW_COUNT(k_trucos_rows), 0 },')
+          edit(S, r'i < ROW_COUNT\(k_categories\); \+\+i\) \{\n        k_categories', "i < ROW_COUNT(k_category_l10n); ++i) {\n        k_categories")
           pathlib.Path(R + "port_cheats.c").write_text("""#include "port_abi.h"
           #include "port_config.h"
           int PORT_MS_ABI port_cheat(int cheat)
